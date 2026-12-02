@@ -1,0 +1,15 @@
+# local state and environments: never committed
+.venv/
+runs/
+runtimes/
+models/
+pipeline.toml
+*.egg-info/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+.env
+.env.*

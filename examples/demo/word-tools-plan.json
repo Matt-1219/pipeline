@@ -1,0 +1,40 @@
+{
+ "note": "The plan the platform's planner (a local 27B model) produced live on 2026-12-01 for examples/goals/slugkit-word-tools.json, approved by its plan reviewer. The deterministic demonstration replays it as the planner's tool calls.",
+ "goal": "slugkit-word-tools",
+ "items": [
+  {
+   "key": "names",
+   "title": "Add slugkit/names.py with initials",
+   "kind": "feature",
+   "objective": "Create a NEW module slugkit/names.py (do not modify slugkit/__init__.py, slugkit/text.py, or any other existing file) defining exactly one public function:\n\ndef initials(text: str, max_letters: \"int | None\" = None) -> str\n\nRequired behaviour (pure function, no state, no I/O):\n- Words are the whitespace-separated tokens of text (str.split() semantics).\n- For each word, find the first ASCII letter it contains, skipping any leading (or embedded) punctuation and digits; a word that contains no ASCII letter contributes nothing. The letter is uppercased.\n- Concatenate the initials of the words in order.\n- If max_letters is not None: it must be an int >= 1, otherwise raise ValueError; only the first max_letters initials are kept (if there are fewer, all are kept).\n- If no initial results at all (empty/whitespace-only text, or no word contains an ASCII letter), raise ValueError.\n- Non-ASCII letters do not count as ASCII letters (e.g. \"\u00e9\u00e9a\" -> \"A\").\n\nStyle: match the existing codebase (module docstring, type hints, simple implementation). No imports are required.\n\nTests (tests/test_names.py) must cover:\n- initials(\"Ada Lovelace\") == \"AL\"\n- initials(\"  grace   brewster  hopper \") == \"GBH\"\n- initials(\"123abc def!!\") == \"AD\" (leading digits skipped)\n- initials(\"!!B 42c\") == \"BC\" (leading punctuation skipped)\n- initials(\"Ada Lovelace\", 1) == \"A\"\n- initials(\"Ada Lovelace\", 2) == \"AL\"\n- initials(\"Ada Lovelace\", 5) == \"AL\" (max_letters larger than available initials)\n- initials(\"\u00e9\u00e9a\") == \"A\" (non-ASCII letters skipped)\n- pytest.raises(ValueError) for initials(\"   \")\n- pytest.raises(ValueError) for initials(\"123 456 !!\") (no ASCII letter anywhere)\n- pytest.raises(ValueError) for initials(\"Ada Lovelace\", 0)\n- pytest.raises(ValueError) for initials(\"Ada Lovelace\", -1)",
+   "scope": [
+    "slugkit/names.py",
+    "tests/test_names.py"
+   ],
+   "provides": [
+    "slugkit/names.py::initials(text, max_letters=None)"
+   ],
+   "uses": [],
+   "depends_on": [],
+   "tests": "import pytest\n\nfrom slugkit.names import initials\n\n\ndef test_initials():\n    assert initials(\"Ada Lovelace\") == \"AL\"\n    assert initials(\"  grace   brewster  hopper \") == \"GBH\"\n\n\ndef test_initials_skips_leading_punctuation_and_digits():\n    assert initials(\"123abc def!!\") == \"AD\"\n    assert initials(\"!!B 42c\") == \"BC\"\n\n\ndef test_initials_max_letters():\n    assert initials(\"Ada Lovelace\", 1) == \"A\"\n    assert initials(\"Ada Lovelace\", 2) == \"AL\"\n    assert initials(\"Ada Lovelace\", 5) == \"AL\"\n\n\ndef test_initials_non_ascii_letters_skipped():\n    assert initials(\"\u00e9\u00e9a\") == \"A\"\n\n\ndef test_initials_rejects_empty_text():\n    with pytest.raises(ValueError):\n        initials(\"   \")\n\n\ndef test_initials_rejects_text_without_ascii_letters():\n    with pytest.raises(ValueError):\n        initials(\"123 456 !!\")\n\n\ndef test_initials_rejects_bad_max_letters():\n    with pytest.raises(ValueError):\n        initials(\"Ada Lovelace\", 0)\n    with pytest.raises(ValueError):\n        initials(\"Ada Lovelace\", -1)",
+   "tier": "worker"
+  },
+  {
+   "key": "words",
+   "title": "Add slugkit/words.py with truncate_words",
+   "kind": "feature",
+   "objective": "Create a NEW module slugkit/words.py (do not modify slugkit/__init__.py, slugkit/text.py, or any other existing file) defining exactly one public function:\n\ndef truncate_words(text: str, max_words: int, ellipsis: str = \"...\") -> str\n\nRequired behaviour (pure function, no state, no I/O):\n- Words are the whitespace-separated tokens of text (str.split() semantics: any run of whitespace separates words; leading/trailing whitespace is ignored).\n- If text is empty or contains no words, return \"\".\n- If max_words < 0, raise ValueError.\n- If the text has at most max_words words, return all words joined by single spaces (whitespace is collapsed to single spaces).\n- Otherwise return the first max_words words joined by single spaces, followed directly by ellipsis (no space inserted before it). With max_words == 0 the result is just ellipsis (e.g. \"...\" by default, or the custom ellipsis string).\n- ellipsis may be any string, including one starting with a space; it is appended verbatim.\n\nStyle: match the existing codebase (module docstring, type hints, simple implementation). No imports are required.\n\nTests (tests/test_words.py) must cover:\n- truncate_words(\"the quick brown fox\", 2) == \"the quick...\"\n- truncate_words(\"short text\", 5) == \"short text\"\n- truncate_words(\"a b c d\", 3, ellipsis=\" [more]\") == \"a b c [more]\"\n- truncate_words(\"a b c d\", 0) == \"...\"\n- truncate_words(\"a b c d\", 0, ellipsis=\" [more]\") == \" [more]\"\n- truncate_words(\"\", 5) == \"\" and truncate_words(\"   \", 5) == \"\"\n- truncate_words(\"  a \\t b\\n c  \", 3) == \"a b c\" (whitespace collapsed)\n- truncate_words(\"  a \\t b\\n c  \", 2) == \"a b...\"\n- pytest.raises(ValueError) for truncate_words(\"a b c\", -1)",
+   "scope": [
+    "slugkit/words.py",
+    "tests/test_words.py"
+   ],
+   "provides": [
+    "slugkit/words.py::truncate_words(text, max_words, ellipsis='...')"
+   ],
+   "uses": [],
+   "depends_on": [],
+   "tests": "import pytest\n\nfrom slugkit.words import truncate_words\n\n\ndef test_truncate_words_keeps_whole_words():\n    assert truncate_words(\"the quick brown fox\", 2) == \"the quick...\"\n    assert truncate_words(\"short text\", 5) == \"short text\"\n\n\ndef test_truncate_words_custom_ellipsis():\n    assert truncate_words(\"a b c d\", 3, ellipsis=\" [more]\") == \"a b c [more]\"\n\n\ndef test_truncate_words_zero_max_words():\n    assert truncate_words(\"a b c d\", 0) == \"...\"\n    assert truncate_words(\"a b c d\", 0, ellipsis=\" [more]\") == \" [more]\"\n\n\ndef test_truncate_words_empty_text():\n    assert truncate_words(\"\", 5) == \"\"\n    assert truncate_words(\"   \", 5) == \"\"\n\n\ndef test_truncate_words_collapses_whitespace():\n    assert truncate_words(\"  a \\t b\\n c  \", 3) == \"a b c\"\n    assert truncate_words(\"  a \\t b\\n c  \", 2) == \"a b...\"\n\n\ndef test_truncate_words_negative_max_words_raises():\n    with pytest.raises(ValueError):\n        truncate_words(\"a b c\", -1)",
+   "tier": "worker"
+  }
+ ]
+}

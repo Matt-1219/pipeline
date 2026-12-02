@@ -1,0 +1,44 @@
+# Small evaluation configuration: one 9B model for managers and coding agents, two concurrent
+# coding agents, smaller contexts, no strategic planner. Projected pool memory ~17 GiB plus the
+# floor below; intended for 32-64 GB hosts with a GPU or unified memory that llama.cpp supports.
+#
+# This trades planning and review quality for footprint: the managers are the same small model
+# as the workers. It is for evaluating the harness, not a substitute for the full-scale setup.
+# Status: configuration-validated and simulation-tested; see docs/VERIFICATION.md for what has
+# been run live.
+
+[roles.strategic]
+enabled = false
+
+[roles.manager]
+model = "ornith-1.5:9b"
+timeout = 900
+
+[roles.reviewer]
+model = "ornith-1.5:9b"
+
+[roles.worker]
+model = "ornith-1.5:9b"
+
+[hierarchy]
+worker_slots = 2
+decode_budget = 4
+decode_cost = { manager = 2, worker = 1 }
+workers = [
+  { name = "worker-1", specialization = "builder: primary implementation" },
+  { name = "worker-2", specialization = "verification: independent test construction" },
+]
+
+[pool]
+floor_gib = 8
+manager_parallel = 2
+manager_ctx = 32768
+worker_ctx = 32768
+manager_speculative = ""
+manager_cache_ram_mib = 0
+
+[memory_governor]
+warning_gib = 14
+critical_gib = 10
+emergency_gib = 8
+recovery_gib = 20

@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pipeline-agents"
+version = "0.1.0a1"
+description = "Hierarchical multi-agent software development harness for local models: a strategic planner, regional managers, concurrent heterogeneous coding agents, independent review and hidden-test verification."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development",
+]
+dependencies = ["apsw>=3.46", "psutil>=5.9", "numpy>=1.26"]
+
+[project.optional-dependencies]
+openhands = ["openhands-sdk==1.59.0", "openhands-tools==1.59.0", "pydantic>=2"]
+dev = ["pytest>=8", "ruff>=0.6", "numpy>=1.26"]
+
+[project.scripts]
+pipeline = "pipeline_agents.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+pipeline_agents = ["strategy/*.md", "strategy/*.json", "configs/*.toml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-rfE"
+markers = ["docker: needs Docker", "live: uses actual local inference"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]

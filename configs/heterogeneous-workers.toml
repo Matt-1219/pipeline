@@ -1,0 +1,22 @@
+# Heterogeneous coding agents: agents 1-3 on one model, 4-6 on another. Agents sharing a model
+# share one server (weights loaded once, one slot per agent). Add the second model under
+# [models] with its pinned file and memory projection (see docs/CONFIGURATION.md).
+
+[hierarchy]
+worker_slots = 6
+workers = [
+  { name = "worker-1", specialization = "builder: primary implementation" },
+  { name = "worker-2", specialization = "builder: independent implementation" },
+  { name = "worker-3", specialization = "builder: interfaces and integration" },
+  { name = "worker-4", specialization = "builder: performance optimization", model = "example-coder:12b" },
+  { name = "worker-5", specialization = "verification: independent test construction", model = "example-coder:12b" },
+  { name = "worker-6", specialization = "verification: adversarial testing", model = "example-coder:12b" },
+]
+
+[models."example-coder:12b"]
+path = "models/example-coder-12b-Q8_0.gguf"          # relative to PIPELINE_HOME
+sha256 = "0000000000000000000000000000000000000000000000000000000000000000"  # sha256sum of the file
+weights_mib = 12083
+kv_per_slot_mib = 736
+compute_mib = 2500
+server = "coder12b"

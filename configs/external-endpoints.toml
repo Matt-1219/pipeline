@@ -1,0 +1,36 @@
+# EXPERIMENTAL: use OpenAI-compatible servers you run yourself (Ollama, vLLM, llama.cpp,
+# LM Studio, ...) instead of the platform-managed llama.cpp pool.
+#
+# The platform's memory admission, swap/OOM guards, hash pins and API-key checks apply only to
+# servers it owns; with external endpoints they are YOUR responsibility. Endpoints must be
+# loopback unless allow_remote = true, and remote endpoints must use https.
+# One endpoint per topology server: "manager" and one per coding-agent model
+# (`pipeline driver topology` prints the server names).
+
+[roles.strategic]
+enabled = false
+
+[roles.manager]
+model = "qwen3.8:27b"
+
+[roles.reviewer]
+model = "qwen3.8:27b"
+
+[roles.worker]
+model = "ornith-1.5:9b"
+
+[hierarchy]
+worker_slots = 4
+
+[pool]
+mode = "external"
+allow_remote = false
+api_key_env = ""             # e.g. "MY_PROVIDER_KEY" (read from the environment, never stored)
+
+[pool.endpoints.manager]
+url = "http://127.0.0.1:11434"   # Ollama's OpenAI-compatible API (serves /v1/chat/completions)
+model = "qwen3.8:27b"
+
+[pool.endpoints.ornith]
+url = "http://127.0.0.1:11434"
+model = "ornith-1.5:9b"

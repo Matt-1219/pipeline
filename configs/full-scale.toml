@@ -1,0 +1,47 @@
+# Full-scale configuration (the built-in defaults, written out).
+# Measured on one 128 GB unified-memory host (NVIDIA GB10): a dense 27B manager model with two
+# slots and six concurrent coding agents on a 9B model, plus an on-demand ~125B MoE strategic
+# planner that runs only while the coding pool is stopped.
+#
+# Model files are referenced by their Ollama blob digest (pull them with `ollama pull` first) or
+# by path + sha256. See docs/CONFIGURATION.md.
+
+[paths]
+llama_server = "runtimes/llama.cpp/build/bin/llama-server"   # relative to PIPELINE_HOME
+ollama_blobs = "/usr/share/ollama/.ollama/models/blobs"
+research_library = ""        # optional: a directory of PDFs / text / notebooks
+
+[roles.strategic]
+model = "qwen3.8-flash-next:125b-a6b-q4_K_M"
+blob_sha256 = ""             # Ollama digest of the strategic model's GGUF (or set `blob` = path)
+timeout = 1800
+
+[roles.manager]
+model = "qwen3.8:27b"
+timeout = 900
+
+[roles.worker]
+model = "ornith-1.5:9b"
+timeout = 900
+
+[roles.reviewer]
+model = "qwen3.8:27b"
+timeout = 600
+
+[hierarchy]
+worker_slots = 6             # concurrent coding agents
+decode_budget = 6
+planner = "manager-engineering"
+plan_reviewer = "manager-research"
+
+[pool]
+mode = "managed"
+floor_gib = 25
+manager_parallel = 2
+manager_ctx = 49152
+worker_ctx = 32768
+manager_speculative = "draft-mtp"
+manager_cache_ram_mib = 8192
+
+[strategic]
+initiators = ["operator"]    # add "scheduler" only deliberately (see docs/SECURITY.md)

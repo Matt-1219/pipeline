@@ -1,0 +1,66 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ruff
+      - run: ruff check src tests
+
+  test:
+    # Simulated tests only: scripted model fixtures, no inference. Docker-marked tests run in the
+    # network-less sandbox image built here. Live-model tests (marker "live") never run in CI.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q poppler-utils  # PDF library tests
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+          pip check
+      - name: Dependency vulnerabilities
+        run: |
+          pip install pip-audit
+          pip-audit --skip-editable
+      - name: Build the engineering sandbox image
+        run: docker build -t pipeline-eng-sandbox:1 sandbox/engineering
+      - name: Configuration
+        run: python -m pipeline_agents.config > /dev/null
+      - name: Tests
+        env:
+          PIPELINE_HOME: ${{ runner.temp }}/pipeline-home
+          PIPELINE_TESTLOG_DIR: ${{ runner.temp }}/testlogs
+        run: |
+          git config --global user.name "ci"
+          git config --global user.email "ci@localhost"
+          python -m pytest -q -m "not live"
+      - name: End-to-end demonstration (scripted models, no GPU)
+        run: pipeline demo --dir "${{ runner.temp }}/demo"
+      - name: Package build
+        run: |
+          pip install build
+          python -m build
+          python -m zipfile -l dist/*.whl | grep -q "licenses/LICENSE"
+      - name: Keep failure records
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: testlogs
+          path: ${{ runner.temp }}/testlogs

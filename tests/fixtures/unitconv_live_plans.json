@@ -1,0 +1,62 @@
+{
+ "note": "Plans produced live on 2026-12-01 by the platform's planner (a local 27B model) for the example goal examples/goals/unitconv-temperature.json: the approved first plan (two items, no dependency edge) and the first replan's single-item plan, which its review rejected. Test text as generated; kept as regression fixtures.",
+ "first_plan": [
+  {
+   "key": "parse-format-quantity",
+   "title": "parse_quantity and format_quantity functions",
+   "kind": "feature",
+   "objective": "Add two new public functions to unitconv/core.py and export them from unitconv/__init__.py.\n\n1. parse_quantity(text) -> tuple[float, str] in unitconv/core.py. After stripping surrounding whitespace it accepts exactly: an optional sign (+ or -), a decimal number (digits with an optional fractional part such as \"7.\" or \"7.25\", or a leading-dot fraction such as \".5\"), optional whitespace, and one known unit symbol (any symbol returned by units()). It returns (value as float, unit symbol), e.g. parse_quantity(\"3.5 km\") == (3.5, \"km\"), parse_quantity(\"12kg\") == (12.0, \"kg\"), parse_quantity(\"-.5 C\") == (-0.5, \"C\"), parse_quantity(\"+7. m\") == (7.0, \"m\"). Anything else raises UnitError: empty or whitespace-only text, a missing number (\"km\"), an unknown unit (\"3 furlong\"), extra tokens (\"3 km extra\"), a comma decimal separator (\"3,5 km\"), repeated signs (\"--5 km\", \"++5 km\"), a sign after the number (\"5- km\"), and a missing unit (\"3.5\").\n\n2. format_quantity(value, unit, digits=2) -> str in unitconv/core.py. Returns format(value, f\".{digits}f\") + \" \" + unit, e.g. format_quantity(3.14159, \"m\") == \"3.14 m\", format_quantity(2, \"h\", digits=0) == \"2 h\", format_quantity(-0.5, \"C\", digits=1) == \"-0.5 C\". An unknown unit raises UnitError (e.g. format_quantity(1, \"furlong\")); digits outside 0..10 raises ValueError (e.g. digits=-1 and digits=11).\n\n3. In unitconv/__init__.py: import parse_quantity and format_quantity from .core and add both names to __all__ (keep the existing exports DIMENSIONS, UnitError, convert, dimension_of, units).\n\nDo not change the behaviour of convert, dimension_of, units or the temperature dimension.",
+   "scope": [
+    "unitconv/core.py",
+    "unitconv/__init__.py",
+    "tests/test_core.py"
+   ],
+   "provides": [
+    "unitconv/core.py::parse_quantity(text)",
+    "unitconv/core.py::format_quantity(value, unit, digits=2)",
+    "unitconv/__init__.py::parse_quantity",
+    "unitconv/__init__.py::format_quantity"
+   ],
+   "uses": [],
+   "depends_on": [],
+   "tests": "import pytest\n\nimport unitconv\nfrom unitconv import UnitError, format_quantity, parse_quantity\n\n\ndef test_parse_quantity_basics():\n    assert parse_quantity(\"3.5 km\") == (3.5, \"km\")\n    assert parse_quantity(\"12kg\") == (12.0, \"kg\")\n    assert parse_quantity(\"  7. m  \") == (7.0, \"m\")\n    assert parse_quantity(\".5 s\") == (0.5, \"s\")\n    assert parse_quantity(\"-.5 C\") == (-0.5, \"C\")\n    assert parse_quantity(\"+7.25 g\") == (7.25, \"g\")\n    assert parse_quantity(\"0 K\") == (0.0, \"K\")\n\n\ndef test_parse_quantity_rejects_bad_input():\n    for bad in [\"\", \"   \", \"km\", \"3 furlong\", \"3 km extra\", \"3,5 km\",\n                \"--5 km\", \"++5 km\", \"5- km\", \"3.5\", \"3..5 m\", \"1e3 m\"]:\n        with pytest.raises(UnitError):\n            parse_quantity(bad)\n\n\ndef test_format_quantity_basics():\n    assert format_quantity(3.14159, \"m\") == \"3.14 m\"\n    assert format_quantity(2, \"h\", digits=0) == \"2 h\"\n    assert format_quantity(-0.5, \"C\", digits=1) == \"-0.5 C\"\n    assert format_quantity(100, \"C\") == \"100.00 C\"\n\n\ndef test_format_quantity_validation():\n    with pytest.raises(UnitError):\n        format_quantity(1, \"furlong\")\n    with pytest.raises(ValueError):\n        format_quantity(1, \"m\", digits=-1)\n    with pytest.raises(ValueError):\n        format_quantity(1, \"m\", digits=11)\n\n\ndef test_exported_from_package():\n    assert unitconv.parse_quantity(\"1 m\") == (1.0, \"m\")\n    assert unitconv.format_quantity(1, \"m\") == \"1.00 m\"",
+   "holdout": "",
+   "tier": "manager"
+  },
+  {
+   "key": "temperature-dimension",
+   "title": "Temperature dimension with affine conversion and absolute-zero guard",
+   "kind": "feature",
+   "objective": "Add a \"temperature\" dimension to unitconv/core.py with unit symbols \"C\" (Celsius), \"F\" (Fahrenheit) and \"K\" (kelvin), and make convert() handle it with the exact affine relations K = C + 273.15 and F = C * 9/5 + 32 (temperatures are not linear factors of a base unit, so the existing DIMENSIONS factor table cannot express them \u2014 add a separate temperature table or a dedicated branch in convert()).\n\nNOTE ON PRE-STATE: On the unchanged base tree, \"C\", \"F\" and \"K\" are not in DIMENSIONS, so dimension_of(\"C\") and convert(..., \"C\", ...) raise UnitError(\"unknown unit 'C'\"). This is the expected pre-state: the tests below are correct and are expected to fail on the base tree precisely because the temperature feature does not exist yet. After this item is implemented they must pass.\n\nRequired behaviour:\n1. dimension_of(\"C\"), dimension_of(\"F\"), dimension_of(\"K\") all return \"temperature\"; units() includes \"C\", \"F\", \"K\" (still sorted).\n2. convert(value, src, dst) between temperature units uses the affine relations, e.g. convert(100, \"C\", \"F\") == 212.0, convert(32, \"F\", \"C\") == 0.0, convert(0, \"C\", \"K\") == 273.15, convert(212, \"F\", \"K\") == 373.15, convert(0, \"K\", \"C\") == -273.15, convert(0, \"K\", \"F\") == -459.67. Converting a unit to itself returns the value unchanged (e.g. convert(123.45, \"C\", \"C\") == 123.45).\n3. A temperature below absolute zero in its source unit raises UnitError: below 0 K, below -273.15 C, below -459.67 F (e.g. convert(-300, \"C\", \"K\"), convert(-1, \"K\", \"C\"), convert(-460, \"F\", \"C\") all raise). Absolute zero itself is allowed: convert(0, \"K\", \"C\") == -273.15, convert(-273.15, \"C\", \"K\") == 0.0, convert(-459.67, \"F\", \"K\") == 0.0.\n4. Converting between temperature and any other dimension raises UnitError (e.g. convert(1, \"C\", \"m\"), convert(1, \"m\", \"C\")).\n5. Existing length, mass and time conversion behaviour is unchanged (the existing tests in tests/test_core.py must keep passing).\n\nDo not change unitconv/__init__.py (no new public names are added by this item).",
+   "scope": [
+    "unitconv/core.py",
+    "tests/test_core.py"
+   ],
+   "provides": [],
+   "uses": [],
+   "depends_on": [],
+   "tests": "import math\n\nimport pytest\n\nfrom unitconv import UnitError, convert, dimension_of, units\n\n\ndef test_temperature_is_a_dimension_with_three_units():\n    assert dimension_of(\"C\") == \"temperature\"\n    assert dimension_of(\"F\") == \"temperature\"\n    assert dimension_of(\"K\") == \"temperature\"\n    listed = units()\n    assert {\"C\", \"F\", \"K\"} <= set(listed)\n    assert listed == sorted(listed)\n\n\ndef test_affine_conversions():\n    assert convert(100, \"C\", \"F\") == 212.0\n    assert convert(32, \"F\", \"C\") == 0.0\n    assert math.isclose(convert(0, \"C\", \"K\"), 273.15)\n    assert math.isclose(convert(212, \"F\", \"K\"), 373.15)\n    assert math.isclose(convert(0, \"K\", \"C\"), -273.15)\n    assert math.isclose(convert(0, \"K\", \"F\"), -459.67)\n    assert math.isclose(convert(37, \"C\", \"F\"), 98.6)\n    assert math.isclose(convert(98.6, \"F\", \"C\"), 37.0)\n\n\ndef test_self_conversion_unchanged():\n    assert convert(123.45, \"C\", \"C\") == 123.45\n    assert convert(-10, \"F\", \"F\") == -10\n    assert convert(0.0, \"K\", \"K\") == 0.0\n\n\ndef test_below_absolute_zero_is_refused():\n    with pytest.raises(UnitError):\n        convert(-300, \"C\", \"K\")\n    with pytest.raises(UnitError):\n        convert(-1, \"K\", \"C\")\n    with pytest.raises(UnitError):\n        convert(-460, \"F\", \"C\")\n\n\ndef test_absolute_zero_is_allowed():\n    assert math.isclose(convert(0, \"K\", \"C\"), -273.15)\n    assert convert(-273.15, \"C\", \"K\") == 0.0\n    assert convert(-459.67, \"F\", \"K\") == 0.0\n\n\ndef test_temperature_does_not_convert_to_other_dimensions():\n    with pytest.raises(UnitError):\n        convert(1, \"C\", \"m\")\n    with pytest.raises(UnitError):\n        convert(1, \"m\", \"C\")\n    with pytest.raises(UnitError):\n        convert(1, \"K\", \"kg\")\n\n\ndef test_existing_dimensions_unchanged():\n    assert convert(1500, \"m\", \"km\") == 1.5\n    assert math.isclose(convert(1, \"lb\", \"g\"), 453.59237)\n    assert convert(2, \"h\", \"min\") == 120\n    assert dimension_of(\"kg\") == \"mass\"\n    with pytest.raises(UnitError):\n        convert(1, \"kg\", \"m\")",
+   "holdout": "",
+   "tier": "worker"
+  }
+ ],
+ "replan": [
+  {
+   "key": "fix-parse-quantity-bug",
+   "title": "Fix parse_quantity unit-token regex to reject bare numbers",
+   "kind": "repair",
+   "objective": "In unitconv/core.py, the inherited parse_quantity uses the regex `r\"([+-]?)(\\d+\\.?\\d*|\\.\\d+)\\s*(\\S+)\\Z\"` for `_QUANTITY_RE`. The unit-token group `(\\S+)` is too permissive: it matches a trailing digit of the number, so `parse_quantity(\"3.5\")` returns `(3.0, '5')` instead of raising UnitError. Requirement 5 says a missing unit (bare number) must raise UnitError.\n\nChange the unit-token group from `(\\S+)` to `([^\\s\\d]+)` so the unit must be a non-whitespace, non-digit token (a real unit symbol). This makes `parse_quantity(\"3.5\")` and `parse_quantity(\"3\")` raise UnitError, while all valid cases (e.g. \"3.5 km\", \"12kg\", \"7. km\", \".5 km\", \"+3 km\", \"-3 km\", \"3.5 C\", \"3.5 F\", \"3.5 K\") still parse correctly, and all invalid cases (empty, \"km\", \"three km\", \"3.5 km extra\", \"3,5 km\", \"--3 km\", \"3.5e2 km\", \"3.5.5 km\", \"3..5 km\", \"3.5 c\") still raise UnitError.\n\nDo not change any other part of parse_quantity, format_quantity, convert, dimension_of, units, or the temperature dimension. The fix is a one-character-class change to the regex.\n\nThe function parse_quantity is exported from unitconv (unitconv/__init__.py) and defined in unitconv/core.py.",
+   "scope": [
+    "unitconv/core.py"
+   ],
+   "provides": [
+    "unitconv/core.py::parse_quantity(text)"
+   ],
+   "uses": [],
+   "depends_on": [],
+   "tests": "import pytest\nfrom unitconv import UnitError, parse_quantity\n\ndef test_bare_number_raises():\n    with pytest.raises(UnitError):\n        parse_quantity(\"3.5\")\n    with pytest.raises(UnitError):\n        parse_quantity(\"3\")\n    with pytest.raises(UnitError):\n        parse_quantity(\"7.\")\n    with pytest.raises(UnitError):\n        parse_quantity(\".5\")\n\ndef test_valid_cases_still_work():\n    assert parse_quantity(\"3.5 km\") == (3.5, \"km\")\n    assert parse_quantity(\"12kg\") == (12.0, \"kg\")\n    assert parse_quantity(\"7. km\") == (7.0, \"km\")\n    assert parse_quantity(\".5 km\") == (0.5, \"km\")\n    assert parse_quantity(\"+3 km\") == (3.0, \"km\")\n    assert parse_quantity(\"-3 km\") == (-3.0, \"km\")\n    assert parse_quantity(\"  3.5 km  \") == (3.5, \"km\")\n    assert parse_quantity(\"3.5 C\") == (3.5, \"C\")\n    assert parse_quantity(\"3.5 F\") == (3.5, \"F\")\n    assert parse_quantity(\"3.5 K\") == (3.5, \"K\")\n\ndef test_invalid_cases_still_raise():\n    for bad in [\"\", \"km\", \"three km\", \"3.5 km extra\", \"3,5 km\", \"--3 km\", \"3.5e2 km\", \"3.5.5 km\", \"3..5 km\", \"3.5 c\"]:\n        with pytest.raises(UnitError):\n            parse_quantity(bad)",
+   "holdout": "",
+   "tier": "worker"
+  }
+ ]
+}

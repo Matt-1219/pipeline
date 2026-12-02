@@ -1,0 +1,4 @@
+{
+ "about": "Audited corrections applied to the strategic prompt at assembly time. Each entry replaces text in one section; the prompt file itself is not edited. An entry whose 'find' text is absent fails the assembly. Empty by default.",
+ "entries": []
+}
